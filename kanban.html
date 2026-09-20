@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero Kanban - Colegio Formación del Mañana</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  :root{
+    --matricula:#0d6efd;
+    --academica:#198754;
+    --certificacion:#6f42c1;
+    --backlog:#6c757d;
+    --todo:#0d6efd;
+    --progress:#fd7e14;
+    --review:#6f42c1;
+    --done:#198754;
+    --deploy:#20c997;
+  }
+  body{
+    background:linear-gradient(135deg,#f0f4f8 0%,#e9eef5 100%);
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    min-height:100vh;
+  }
+  .kanban-header{
+    background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);
+    color:#fff;
+    border-radius:1rem;
+    padding:1.5rem 2rem;
+    box-shadow:0 8px 24px rgba(30,58,138,.25);
+  }
+  .kanban-header h1{font-weight:700;font-size:1.6rem;margin:0;}
+  .kanban-header .subtitle{opacity:.85;font-size:.9rem;}
+  .legend-badge{
+    display:inline-flex;align-items:center;gap:.35rem;
+    background:rgba(255,255,255,.15);
+    border:1px solid rgba(255,255,255,.25);
+    border-radius:2rem;
+    padding:.25rem .75rem;
+    font-size:.78rem;
+    margin:.15rem;
+  }
+  .kanban-board{
+    display:grid;
+    grid-template-columns:repeat(6,minmax(240px,1fr));
+    gap:1rem;
+    overflow-x:auto;
+    padding-bottom:1rem;
+  }
+  .column{
+    background:#fff;
+    border-radius:1rem;
+    box-shadow:0 4px 16px rgba(0,0,0,.06);
+    display:flex;
+    flex-direction:column;
+    min-height:520px;
+    border-top:4px solid var(--backlog);
+  }
+  .column[data-col="todo"]{border-top-color:var(--todo);}
+  .column[data-col="progress"]{border-top-color:var(--progress);}
+  .column[data-col="review"]{border-top-color:var(--review);}
+  .column[data-col="done"]{border-top-color:var(--done);}
+  .column[data-col="deploy"]{border-top-color:var(--deploy);}
+  .column-head{
+    padding:.85rem 1rem .5rem;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .column-head h6{
+    margin:0;font-weight:700;font-size:.95rem;letter-spacing:.3px;
+    text-transform:uppercase;
+  }
+  .wip{
+    font-size:.7rem;font-weight:600;
+    background:#f1f3f5;color:#495057;
+    border-radius:1rem;padding:.15rem .55rem;
+  }
+  .wip.full{background:#ffe3e3;color:#c92a2a;}
+  .column-body{
+    padding:.5rem .75rem 1rem;
+    display:flex;flex-direction:column;gap:.65rem;
+    flex:1;
+  }
+  .card-hu{
+    background:#fff;
+    border:1px solid #e9ecef;
+    border-left:5px solid var(--backlog);
+    border-radius:.6rem;
+    padding:.7rem .8rem;
+    box-shadow:0 2px 6px rgba(0,0,0,.05);
+    transition:transform .15s ease, box-shadow .15s ease;
+    cursor:grab;
+  }
+  .card-hu:hover{
+    transform:translateY(-2px);
+    box-shadow:0 6px 18px rgba(0,0,0,.12);
+  }
+  .card-hu.epica-matricula{border-left-color:var(--matricula);}
+  .card-hu.epica-academica{border-left-color:var(--academica);}
+  .card-hu.epica-certificacion{border-left-color:var(--certificacion);}
+  .card-hu.destacada{
+    background:linear-gradient(135deg,#ffffff 0%,#f0f7ff 100%);
+    border:1px solid #bfdbfe;
+    border-left-width:5px;
+    box-shadow:0 4px 14px rgba(13,110,253,.15);
+  }
+  .card-hu .hu-id{
+    font-size:.7rem;font-weight:700;color:#6c757d;letter-spacing:.5px;
+  }
+  .card-hu .hu-title{
+    font-size:.86rem;font-weight:600;color:#212529;line-height:1.25;
+    margin:.2rem 0 .45rem;
+  }
+  .card-hu .meta{
+    display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.4rem;
+  }
+  .badge-mini{
+    font-size:.65rem;font-weight:600;padding:.2rem .5rem;border-radius:.35rem;
+  }
+  .badge-must{background:#ffe3e3;color:#c92a2a;}
+  .badge-should{background:#fff3bf;color:#997404;}
+  .badge-sp{background:#e7f5ff;color:#1971c2;}
+  .badge-valor{background:#f3f0ff;color:#6741d9;}
+  .badge-epica-matricula{background:#e7f5ff;color:#0d6efd;}
+  .badge-epica-academica{background:#e6fcf5;color:#198754;}
+  .badge-epica-certificacion{background:#f3f0ff;color:#6f42c1;}
+  .assignee{
+    display:flex;align-items:center;gap:.4rem;
+    font-size:.72rem;color:#495057;
+  }
+  .avatar{
+    width:22px;height:22px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:.62rem;font-weight:700;color:#fff;
+  }
+  .av-lo{background:#0d6efd;}
+  .av-gc{background:#198754;}
+  .av-sb{background:#fd7e14;}
+  .av-ns{background:#6f42c1;}
+  .av-sg{background:#20c997;}
+  .av-equipo{background:#6c757d;}
+  .empty{
+    text-align:center;color:#adb5bd;font-size:.75rem;
+    padding:1.5rem .5rem;border:2px dashed #dee2e6;border-radius:.6rem;
+  }
+  .leyenda{
+    background:#fff;border-radius:1rem;padding:1rem 1.25rem;
+    box-shadow:0 4px 16px rgba(0,0,0,.06);
+  }
+  .leyenda h6{font-weight:700;font-size:.85rem;text-transform:uppercase;color:#495057;}
+  .leyenda .item{font-size:.8rem;display:flex;align-items:center;gap:.4rem;margin:.25rem 0;}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;}
+  .footer-note{
+    font-size:.75rem;color:#6c757d;text-align:center;margin-top:1rem;
+  }
+  @media (max-width:1200px){
+    .kanban-board{grid-template-columns:repeat(6,260px);}
+  }
+</style>
+</head>
+<body>
+<div class="container-fluid py-4 px-4">
+
+  <!-- ENCABEZADO -->
+  <div class="kanban-header mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h1><i class="bi bi-kanban-fill me-2"></i>Tablero Kanban — Colegio Formación del Mañana</h1>
+        <div class="subtitle mt-1">
+          <i class="bi bi-people-fill me-1"></i>Equipo: Laura Ossa (PO) · Álvaro Vélez (SM) · Gabriela Cáceres · Sebastián Balanta · Nicolle Sánchez · Santiago González
+        </div>
+      </div>
+      <div class="text-end">
+        <div class="legend-badge"><i class="bi bi-calendar-event"></i> Sprint 1–3</div>
+        <div class="legend-badge"><i class="bi bi-speedometer2"></i> Velocidad: 14–16 SP</div>
+        <div class="legend-badge"><i class="bi bi-check2-circle"></i> DoD aplicada</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEYENDA -->
+  <div class="leyenda mb-4">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <h6><i class="bi bi-diagram-3 me-1"></i>Épicas</h6>
+        <div class="item"><span class="dot" style="background:#0d6efd"></span> Gestión de matrícula (HU01, HU02, HU08)</div>
+        <div class="item"><span class="dot" style="background:#198754"></span> Gestión académica (HU03, HU04, HU05)</div>
+        <div class="item"><span class="dot" style="background:#6f42c1"></span> Certificación (HU06, HU07)</div>
+      </div>
+      <div class="col-md-4">
+        <h6><i class="bi bi-flag me-1"></i>Prioridad MoSCoW</h6>
+        <div class="item"><span class="badge-mini badge-must">Must</span> Imprescindible</div>
+        <div class="item"><span class="badge-mini badge-should">Should</span> Importante, no bloqueante</div>
+      </div>
+      <div class="col-md-4">
+        <h6><i class="bi bi-star me-1"></i>Requerimientos seleccionados</h6>
+        <div class="item"><i class="bi bi-check-circle-fill text-primary"></i> HU01, HU02, HU03 y HU04 — recorrido completo hasta <strong>Desplegado</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLERO -->
+  <div class="kanban-board">
+
+    <!-- BACKLOG -->
+    <div class="column" data-col="backlog">
+      <div class="column-head">
+        <h6><i class="bi bi-inbox me-1"></i>Backlog</h6>
+        <span class="wip">Sin límite</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu epica-certificacion">
+          <div class="hu-id">HU07</div>
+          <div class="hu-title">Certificar al estudiante que aprobó todos los semestres</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-certificacion">Certificación</span>
+            <span class="badge-mini badge-should">Should</span>
+            <span class="badge-mini badge-sp">5 SP</span>
+            <span class="badge-mini badge-valor">Valor 95</span>
+          </div>
+          <div class="assignee"><span class="avatar av-lo">LO</span> Laura Ossa · Rector</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TO DO -->
+    <div class="column" data-col="todo">
+      <div class="column-head">
+        <h6><i class="bi bi-list-check me-1"></i>To Do</h6>
+        <span class="wip">WIP 3</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu epica-certificacion">
+          <div class="hu-id">HU06</div>
+          <div class="hu-title">Certificar el semestre al estudiante cuando apruebe las materias</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-certificacion">Certificación</span>
+            <span class="badge-mini badge-should">Should</span>
+            <span class="badge-mini badge-sp">8 SP</span>
+            <span class="badge-mini badge-valor">Valor 90</span>
+          </div>
+          <div class="assignee"><span class="avatar av-lo">LO</span> Laura Ossa · Secretaria</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- IN PROGRESS -->
+    <div class="column" data-col="progress">
+      <div class="column-head">
+        <h6><i class="bi bi-gear-wide-connected me-1"></i>In Progress</h6>
+        <span class="wip">WIP 4</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu epica-academica">
+          <div class="hu-id">HU05</div>
+          <div class="hu-title">Corresponder las materias con los horarios de los técnicos</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-academica">Académica</span>
+            <span class="badge-mini badge-should">Should</span>
+            <span class="badge-mini badge-sp">8 SP</span>
+            <span class="badge-mini badge-valor">Valor 70</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sb">SB</span> Sebastián Balanta · Coordinador</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIEW -->
+    <div class="column" data-col="review">
+      <div class="column-head">
+        <h6><i class="bi bi-search me-1"></i>Review</h6>
+        <span class="wip">WIP 2</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu epica-matricula">
+          <div class="hu-id">HU08</div>
+          <div class="hu-title">Cancelar la matrícula del estudiante</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-matricula">Matrícula</span>
+            <span class="badge-mini badge-should">Should</span>
+            <span class="badge-mini badge-sp">3 SP</span>
+            <span class="badge-mini badge-valor">Valor 75</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sg">SG</span> Santiago González · Secretaria</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DONE -->
+    <div class="column" data-col="done">
+      <div class="column-head">
+        <h6><i class="bi bi-check2-square me-1"></i>Done</h6>
+        <span class="wip">DoD</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu destacada epica-matricula">
+          <div class="hu-id">HU01 <i class="bi bi-star-fill text-warning"></i></div>
+          <div class="hu-title">Matrícula del estudiante al técnico elegido</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-matricula">Matrícula</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">8 SP</span>
+            <span class="badge-mini badge-valor">Valor 100</span>
+          </div>
+          <div class="assignee"><span class="avatar av-gc">GC</span> Gabriela · Sebastián · Nicolle</div>
+        </div>
+        <div class="card-hu destacada epica-matricula">
+          <div class="hu-id">HU02 <i class="bi bi-star-fill text-warning"></i></div>
+          <div class="hu-title">Mostrar el estudiante en el técnico matriculado</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-matricula">Matrícula</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">3 SP</span>
+            <span class="badge-mini badge-valor">Valor 85</span>
+          </div>
+          <div class="assignee"><span class="avatar av-gc">GC</span> Gabriela Cáceres · Secretaria</div>
+        </div>
+        <div class="card-hu destacada epica-academica">
+          <div class="hu-id">HU03 <i class="bi bi-star-fill text-warning"></i></div>
+          <div class="hu-title">Mostrar las materias o pénsum académico del técnico</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-academica">Académica</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">3 SP</span>
+            <span class="badge-mini badge-valor">Valor 80</span>
+          </div>
+          <div class="assignee"><span class="avatar av-ns">NS</span> Nicolle Sánchez · Coordinador</div>
+        </div>
+        <div class="card-hu destacada epica-academica">
+          <div class="hu-id">HU04 <i class="bi bi-star-fill text-warning"></i></div>
+          <div class="hu-title">Mostrar los horarios para los técnicos</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-academica">Académica</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">5 SP</span>
+            <span class="badge-mini badge-valor">Valor 80</span>
+          </div>
+          <div class="assignee"><span class="avatar av-ns">NS</span> Nicolle · Sebastián · Gabriela</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DESPLEGADO -->
+    <div class="column" data-col="deploy">
+      <div class="column-head">
+        <h6><i class="bi bi-cloud-arrow-up me-1"></i>Desplegado</h6>
+        <span class="wip">Producción</span>
+      </div>
+      <div class="column-body">
+        <div class="card-hu destacada epica-matricula">
+          <div class="hu-id">HU01 <i class="bi bi-rocket-takeoff-fill text-success"></i></div>
+          <div class="hu-title">Matrícula del estudiante al técnico elegido</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-matricula">Matrícula</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">8 SP</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sg">SG</span> Despliegue: Santiago González</div>
+        </div>
+        <div class="card-hu destacada epica-matricula">
+          <div class="hu-id">HU02 <i class="bi bi-rocket-takeoff-fill text-success"></i></div>
+          <div class="hu-title">Mostrar el estudiante en el técnico matriculado</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-matricula">Matrícula</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">3 SP</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sg">SG</span> Despliegue: Santiago González</div>
+        </div>
+        <div class="card-hu destacada epica-academica">
+          <div class="hu-id">HU03 <i class="bi bi-rocket-takeoff-fill text-success"></i></div>
+          <div class="hu-title">Mostrar las materias o pénsum académico del técnico</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-academica">Académica</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">3 SP</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sg">SG</span> Despliegue: Santiago González</div>
+        </div>
+        <div class="card-hu destacada epica-academica">
+          <div class="hu-id">HU04 <i class="bi bi-rocket-takeoff-fill text-success"></i></div>
+          <div class="hu-title">Mostrar los horarios para los técnicos</div>
+          <div class="meta">
+            <span class="badge-mini badge-epica-academica">Académica</span>
+            <span class="badge-mini badge-must">Must</span>
+            <span class="badge-mini badge-sp">5 SP</span>
+          </div>
+          <div class="assignee"><span class="avatar av-sg">SG</span> Despliegue: Santiago González</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer-note">
+    Tablero Kanban — Evidencia AA4-EV01 · Caso “Colegio Formación del Mañana” · Los cuatro requerimientos seleccionados (HU01–HU04) recorrieron el flujo completo desde Backlog hasta Desplegado.
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
